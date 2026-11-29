@@ -9,7 +9,7 @@ Bug reports and pull requests are welcome.
   If a file fails with "no lens calibration found", please say which camera and firmware version.
 - **Don't attach full .OSV files to issues** (they can contain people and places). A short clip
   you are happy to share, or the output of `--still`, is enough.
-- **Kernel changes** go into `src/kernel_common.h`, which is compiled for the CPU, CUDA and Metal.
+- **Kernel changes** go into `src/core/kernel_common.h`, which is compiled for the CPU, CUDA and Metal.
   The `backends_match_cpu` test checks that every GPU backend in the build matches the CPU backend.
 
 Development:

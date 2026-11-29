@@ -6,20 +6,28 @@ Convert DJI Osmo 360 `.OSV` files (two fisheye streams) into equirectangular 360
 stitched on the GPU, in batch, without opening DJI Studio. Written in C++ with FFmpeg.
 
 - **GPU backends**: CUDA (NVIDIA), Metal (Apple Silicon) and a multithreaded CPU fallback.
-  All three run the same kernel source ([`src/kernel_common.h`](src/kernel_common.h))
+  All three run the same kernel source ([`src/core/kernel_common.h`](src/core/kernel_common.h))
 - **Zero-copy on NVIDIA**: NVDEC → CUDA stitching → NVENC without the frames leaving the GPU
   (6K60 at ~58 fps on an RTX 5070, about real time)
 - **Factory calibration** from the OSV metadata (focal length, principal point, fisheye distortion,
   lens orientation). DJI's distortion polynomial is only valid up to ~60° off-axis, so the outer
-  rim switches to an Osmo 360 lens profile measured against DJI Studio exports ([`src/profile.hpp`](src/profile.hpp))
+  rim switches to an Osmo 360 lens profile measured against DJI Studio exports ([`src/core/lens_profile.hpp`](src/core/lens_profile.hpp))
 - **Seam**: brightness and colour are matched in the lens overlap (~7° each side) and blended over 6°
 - **Horizon leveling / stabilisation** from the per-frame attitude (gyro) stored in the OSV;
   the heading is locked to the world like DJI Studio does it, with the same rule for the initial heading
 - **Output**: H.265 10-bit (BT.709 like the source), audio copied without re-encoding,
   Spherical V1 360° metadata
 
-Measured against DJI Studio's own panorama export, the output is visually almost identical
-(see [How close is it to DJI Studio?](#how-close-is-it-to-dji-studio)).
+## Compared with DJI Studio
+
+The same clip exported by DJI Studio (top) and osv2pano (bottom), both with default settings (horizon leveling on).
+
+[![DJI Studio vs osv2pano](docs/compare_dji_studio.jpg)](docs/compare_dji_studio.mp4)
+
+▶ [Watch the video (9 s, no audio)](docs/compare_dji_studio.mp4)
+
+Scaled down from 6000×3000. The horizon at the far left is blurred to hide parked cars.
+Details: [How close is it to DJI Studio?](#how-close-is-it-to-dji-studio)
 
 ## Build
 
@@ -106,15 +114,28 @@ renamed when finished, so an interrupted run never leaves something that looks c
 
 ## Speed
 
-6000×3000 at 59.94 fps, H.265 10-bit, default settings:
+Converting 10 s of an Osmo 360 clip (6000×3000, 59.94 fps) to H.265 10-bit at 170 Mbps.
+RTX 5070 + Core Ultra 7 265, Linux in WSL2, Docker.
 
-| Setup | Speed |
-|---|---|
-| RTX 5070, Linux (WSL2, Docker), NVDEC → CUDA → NVENC | **~58 fps (≈ real time)** |
-| same GPU, software decode | ~15 fps |
-| CPU backend | much slower; use it for checks, not batches |
+| Setting | Speed [fps] | × real time |
+|---|---:|---:|
+| 6000×3000 59.94p (default: NVDEC → CUDA → NVENC) | 58.7 | 0.98 |
+| 6000×3000 29.97p (`--fps 29.97`) | 53.1 | 1.77 |
+| 3840×1920 59.94p (`--width 3840`) | 131.1 | 2.19 |
+| 3840×1920 29.97p | 102.4 | 3.42 |
+| 6000×3000 59.94p, no corrections (`--level none --seam none`) | 54.8 | 0.91 |
+| 6000×3000 59.94p, software decode (`--hwdec none`) | 26.5 | 0.44 |
+| 6000×3000 59.94p, libx265 (CPU encoder) | 3.4 | 0.06 |
+| 6000×3000 59.94p, CPU backend (`--device cpu`) | 5.4 | 0.09 |
+| `--still` (one 6000×3000 JPEG) | 2.5 s per image | |
 
-On NVIDIA the bottleneck is NVENC encoding 6K. `--fps 30` or `--width 3840` make it faster.
+- × real time = clip length ÷ conversion time; above 1 means faster than the footage plays
+- With default settings the bottleneck is NVENC encoding 6K; turning leveling and seam matching off does not make it faster
+
+To measure on your machine:
+```bash
+tools/benchmark.sh build/osv2pano CAM_0001.OSV
+```
 
 ## How close is it to DJI Studio?
 
@@ -137,8 +158,8 @@ Compared frame-by-frame with DJI Studio's panorama export (horizon leveling on):
 |---|---|
 | Linux (WSL2 / Docker) + CUDA, NVDEC / NVENC | tested on real footage |
 | CPU backend, libx265 | tested on real footage |
-| macOS, Metal / VideoToolbox | builds and unit tests in CI (Metal compared against the CPU backend); **not tested on real footage** |
-| Windows native | builds and unit tests in CI (CPU backend); **CUDA build not tested** |
+| macOS, Metal / VideoToolbox | builds and unit tests in CI (macOS 15); Metal matches the CPU backend within 1 code value. **Not tested on real footage** |
+| Windows native | builds and unit tests in CI (CPU backend, FFmpeg 8.1). **CUDA build and real footage not tested** |
 
 Reports from macOS and Windows users are very welcome.
 
@@ -159,17 +180,34 @@ OSV ─┬─ track1 (3000² HEVC 10-bit) ─ NVDEC ─┐
   smoothed along the seam and over time
 - Decoding (one thread per lens), stitching and encoding run in parallel threads
 
-| File | Contents |
-|---|---|
-| `src/kernel_common.h` | per-pixel math shared by CPU / CUDA / Metal (lens model, seam, sampling) |
-| `src/backend_cpu.cpp`, `backend_cuda.cu`, `backend_metal.mm` | compute backends |
-| `src/stitcher.cpp` | kernel parameters, seam measurement strip and correction |
-| `src/meta.cpp` | protobuf parsing, lens calibration, attitude packets |
-| `src/profile.hpp` | Osmo 360 lens rim profile (measured against DJI Studio exports) |
-| `src/attitude.cpp` | leveling / heading rotations |
-| `src/media.cpp` | FFmpeg decode → stitch → encode pipeline, audio copy, JPEG stills |
-| `src/spherical.cpp` | 360° metadata in the MP4 |
-| `src/main.cpp` | command line |
+```
+src/
+  core/      per-pixel math and geometry (no FFmpeg, no GPU API)
+    kernel_common.h    kernels shared by CPU / CUDA / Metal (lens model, seam, sampling)
+    lens_profile.hpp   Osmo 360 lens rim profile (measured against DJI Studio exports)
+    meta.*             protobuf parsing, lens calibration, attitude packets
+    attitude.*         leveling / heading rotations
+    stitcher.*         kernel parameters, seam measurement and correction
+    mathx.hpp          3D vectors and rotation matrices
+  compute/   compute backends
+    backend.*          common interface and selection (auto / cuda / metal / cpu)
+    cpu_backend.cpp    CPU (thread pool)
+    cuda_backend.cu    CUDA
+    metal_backend.mm   Metal (kernels compiled at run time)
+  media/     everything FFmpeg
+    osv_file.*         .OSV stream info, calibration and attitude
+    hwaccel.*          probing and choosing hardware decoders / encoders
+    decoder.*          decoding a fisheye track
+    pipeline.*         decode → stitch → encode threads
+    audio_copy.*       audio passthrough
+    jpeg.*             JPEG output for --still
+    spherical.*        360° metadata in the MP4
+  cli/       the command (main.cpp, options.*)
+tests/       unit tests (no real .OSV needed)
+tools/       speed matrix (benchmark.sh), README comparison video (make_compare.py)
+docker/      Docker image
+docs/        README images and video
+```
 
 ### djmd lens metadata (as far as reverse-engineered)
 

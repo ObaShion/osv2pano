@@ -6,16 +6,27 @@ DJI Osmo 360 の `.OSV`（魚眼 2 本入り）を、GPU でスティッチし�
 DJI Studio を開かずに、フォルダごとまとめて処理できる。C++ と FFmpeg で書いている。
 
 - **GPU**: CUDA（NVIDIA）/ Metal（Apple Silicon）/ CPU（マルチスレッド）。
-  3 つとも同じカーネルのソース（[`src/kernel_common.h`](src/kernel_common.h)）を使う
+  3 つとも同じカーネルのソース（[`src/core/kernel_common.h`](src/core/kernel_common.h)）を使う
 - **NVIDIA では映像を GPU から出さない**: NVDEC → CUDA でスティッチ → NVENC
   （RTX 5070 で 6K60 を約 58fps、ほぼ実時間）
 - **スティッチ**: OSV のメタデータに入っている DJI の工場キャリブレーション（焦点距離・主点・魚眼歪み・レンズの向き）を使う。
   ただし DJI の歪みの式は光軸から 60° 程度までしか正しくないので、外周は DJI Studio の書き出しから実測した
-  Osmo 360 のレンズ特性に切り替える（[`src/profile.hpp`](src/profile.hpp)）
+  Osmo 360 のレンズ特性に切り替える（[`src/core/lens_profile.hpp`](src/core/lens_profile.hpp)）
 - **継ぎ目**: 2 つのレンズの重なり（片側約 7°）で明るさ・色の差を測ってそろえ、6° の幅でブレンドする
 - **水平補正・手ぶれ補正**: OSV に入っているフレームごとの姿勢（ジャイロ）で地平線を水平にし、
   正面の方位を固定する（DJI Studio の書き出しと同じ。向きの決め方も DJI に合わせてある）
 - **出力**: H.265 10bit（元と同じ BT.709）、音声は再エンコードせずにコピー、360° メタデータ（Spherical V1）付き
+
+## DJI Studio との比較
+
+同じクリップを DJI Studio（上）と osv2pano（下）で書き出したもの。どちらも既定の設定（水平補正あり）。
+
+[![DJI Studio と osv2pano の比較](docs/compare_dji_studio.jpg)](docs/compare_dji_studio.mp4)
+
+▶ [動画で見る（9 秒・音声なし）](docs/compare_dji_studio.mp4)
+
+縮小して並べてある（元は 6000×3000）。左端の地平線付近は、止まっている車が映るためぼかしている。
+細かい違いは [DJI Studio との違い・制限](#dji-studio-との違い制限) を参照。
 
 ## ビルド
 
@@ -101,15 +112,28 @@ osv2pano CAM_0001.OSV --fps 30 --width 3840 --start 4 --duration 10 -o out/
 
 ## 速度の目安
 
-6000x3000 / 59.94fps / H.265 10bit、既定の設定:
+Osmo 360 の 6000×3000 / 59.94fps のクリップから 10 秒を変換したときの速度（H.265 10bit、170Mbps）。
+RTX 5070 + Core Ultra 7 265、WSL2 の Linux 上の Docker で測定。
 
-| 環境 | 速度 |
-|---|---|
-| RTX 5070、Linux（WSL2・Docker）、NVDEC → CUDA → NVENC | **約 58fps（ほぼ実時間）** |
-| 同じ GPU で CPU デコード | 約 15fps |
-| CPU 版 | かなり遅い（確認用。まとめての変換には向かない） |
+| 設定 | 速度 [fps] | 実時間比 |
+|---|---:|---:|
+| 6000×3000 59.94p（既定。NVDEC → CUDA → NVENC） | 58.7 | 0.98 倍 |
+| 6000×3000 29.97p（`--fps 29.97`） | 53.1 | 1.77 倍 |
+| 3840×1920 59.94p（`--width 3840`） | 131.1 | 2.19 倍 |
+| 3840×1920 29.97p | 102.4 | 3.42 倍 |
+| 6000×3000 59.94p、補正なし（`--level none --seam none`） | 54.8 | 0.91 倍 |
+| 6000×3000 59.94p、CPU デコード（`--hwdec none`） | 26.5 | 0.44 倍 |
+| 6000×3000 59.94p、libx265（CPU でエンコード） | 3.4 | 0.06 倍 |
+| 6000×3000 59.94p、CPU 版（`--device cpu`） | 5.4 | 0.09 倍 |
+| `--still`（6000×3000 の JPEG 1 枚） | 1 枚 2.5 秒 | |
 
-NVIDIA では 6K の NVENC 符号化が律速。`--fps 30` や `--width 3840` にすると速くなる。
+- 実時間比 = 動画の長さ ÷ 変換にかかった時間。1 倍を超えれば撮った時間より早く終わる
+- 既定の設定では 6K の NVENC の符号化が律速。水平補正や継ぎ目の補正を切っても速くならない
+
+自分の環境で測るには:
+```bash
+tools/benchmark.sh build/osv2pano CAM_0001.OSV
+```
 
 ## DJI Studio との違い・制限
 
@@ -133,8 +157,8 @@ DJI Studio の書き出し（パノラマ動画・水平補正あり）と照合
 |---|---|
 | Linux（WSL2・Docker）+ CUDA、NVDEC / NVENC | 実際の素材で確認済み |
 | CPU 版、libx265 | 実際の素材で確認済み |
-| Mac、Metal / VideoToolbox | CI でビルドと単体テスト（Metal の結果を CPU 版と比較）。**実際の素材では未確認** |
-| Windows ネイティブ | CI でビルドと単体テスト（CPU 版）。**CUDA 版のビルドは未確認** |
+| Mac、Metal / VideoToolbox | CI（macOS 15）でビルドと単体テスト。Metal の結果は CPU 版と 1 段階以内で一致。**実際の素材では未確認** |
+| Windows ネイティブ | CI でビルドと単体テスト（CPU 版、FFmpeg 8.1）。**CUDA 版のビルドと実際の素材では未確認** |
 
 ## 仕組み
 
@@ -151,17 +175,34 @@ OSV ─┬─ track1 (3000² HEVC 10bit) ─ NVDEC ─┐
 - 継ぎ目の補正は、継ぎ目に沿った幅 6° の帯（720 か所 × 61 行）で毎フレーム測り、継ぎ目方向と時間方向になめらかにする
 - デコード（レンズごと）・スティッチ・エンコードはそれぞれ別スレッド
 
-| ファイル | 内容 |
-|---|---|
-| `src/kernel_common.h` | CPU / CUDA / Metal 共通の画素ごとの計算（レンズモデル、継ぎ目、サンプリング） |
-| `src/backend_cpu.cpp`、`backend_cuda.cu`、`backend_metal.mm` | 計算のバックエンド |
-| `src/stitcher.cpp` | カーネルのパラメータ、継ぎ目の測定と補正 |
-| `src/meta.cpp` | protobuf の解析、レンズのキャリブレーション、姿勢のパケット |
-| `src/profile.hpp` | Osmo 360 のレンズの外周の特性（DJI Studio の書き出しから実測） |
-| `src/attitude.cpp` | 水平補正・方位の回転 |
-| `src/media.cpp` | FFmpeg でのデコード → スティッチ → エンコード、音声コピー、JPEG |
-| `src/spherical.cpp` | MP4 に 360° メタデータを書き込む |
-| `src/main.cpp` | コマンド |
+```
+src/
+  core/      画素ごとの計算と幾何（FFmpeg や GPU に依存しない）
+    kernel_common.h    CPU / CUDA / Metal 共通のカーネル（レンズモデル、継ぎ目、サンプリング）
+    lens_profile.hpp   Osmo 360 のレンズ外周の特性（DJI Studio の書き出しから実測）
+    meta.*             protobuf の解析、レンズのキャリブレーション、姿勢のパケット
+    attitude.*         水平補正・方位の回転
+    stitcher.*         カーネルのパラメータ、継ぎ目の測定と補正
+    mathx.hpp          3 次元ベクトル・回転行列
+  compute/   計算のバックエンド
+    backend.*          共通のインターフェースと選択（auto / cuda / metal / cpu）
+    cpu_backend.cpp    CPU（スレッドプール）
+    cuda_backend.cu    CUDA
+    metal_backend.mm   Metal（カーネルは実行時にコンパイル）
+  media/     FFmpeg まわり
+    osv_file.*         .OSV の情報・キャリブレーション・姿勢の読み込み
+    hwaccel.*          HW デコーダ・エンコーダの確認と選択
+    decoder.*          魚眼トラックのデコード
+    pipeline.*         デコード → スティッチ → エンコードのスレッド構成
+    audio_copy.*       音声をそのままコピー
+    jpeg.*             --still の JPEG 書き出し
+    spherical.*        MP4 に 360° メタデータを書き込む
+  cli/       コマンド（main.cpp、options.*）
+tests/       単体テスト（実際の .OSV は不要）
+tools/       速度の測定（benchmark.sh）、README の比較動画の作成（make_compare.py）
+docker/      Docker イメージ
+docs/        README の画像・動画
+```
 
 djmd のレンズ情報・姿勢データの形式は [README.md](README.md#djmd-lens-metadata-as-far-as-reverse-engineered) を参照。
 

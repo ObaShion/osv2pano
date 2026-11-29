@@ -14,6 +14,9 @@ CMakeUserPresets.json
 *.MP4
 *.jpg
 *.raw
+# ...except the README media
+!docs/*.jpg
+!docs/*.mp4
 
 # OS / editors
 .DS_Store
