@@ -10,9 +10,9 @@
 
 #include <vector>
 
-#include "kernel_common.h"
-#include "mathx.hpp"
-#include "meta.hpp"
+#include "core/kernel_common.h"
+#include "core/mathx.hpp"
+#include "core/meta.hpp"
 
 namespace osv {
 

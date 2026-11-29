@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "backend.hpp"
+#include "compute/backend.hpp"
 
 namespace osv {
 

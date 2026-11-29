@@ -1,10 +1,10 @@
-#include "stitcher.hpp"
+#include "core/stitcher.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-#include "profile.hpp"
+#include "core/lens_profile.hpp"
 
 namespace osv {
 

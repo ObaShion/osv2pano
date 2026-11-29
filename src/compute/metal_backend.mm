@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "backend.hpp"
+#include "compute/backend.hpp"
 
 namespace osv {
 
@@ -64,7 +64,15 @@ public:
             queue_ = [dev_ newCommandQueue];
             std::string src = std::string(kKernelCommonSource) + "\n" + kMetalKernels;
             MTLCompileOptions* opt = [MTLCompileOptions new];
-            opt.fastMathEnabled = NO;  // keep IEEE behaviour so results match the CUDA / CPU backends
+            // keep IEEE behaviour so results match the CUDA / CPU backends
+            if (@available(macOS 15.0, *)) {
+                opt.mathMode = MTLMathModeSafe;
+            } else {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+                opt.fastMathEnabled = NO;
+#pragma clang diagnostic pop
+            }
             NSError* err = nil;
             id<MTLLibrary> lib = [dev_ newLibraryWithSource:[NSString stringWithUTF8String:src.c_str()]
                                                     options:opt

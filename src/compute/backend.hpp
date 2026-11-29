@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "stitcher.hpp"
+#include "core/stitcher.hpp"
 
 namespace osv {
 

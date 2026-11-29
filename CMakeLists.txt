@@ -31,13 +31,23 @@ else()
 endif()
 
 # ------------------------------------------------------------------ core library
+# src/core     geometry, lens model, metadata, seam (no FFmpeg, no GPU)
+# src/compute  CPU / CUDA / Metal backends running core/kernel_common.h
+# src/media    FFmpeg: reading .OSV, hardware codecs, decode -> stitch -> encode pipeline
+# src/cli      the osv2pano command
 add_library(osv2pano_core STATIC
-  src/meta.cpp
-  src/attitude.cpp
-  src/stitcher.cpp
-  src/backend_cpu.cpp
-  src/media.cpp
-  src/spherical.cpp
+  src/core/meta.cpp
+  src/core/attitude.cpp
+  src/core/stitcher.cpp
+  src/compute/backend.cpp
+  src/compute/cpu_backend.cpp
+  src/media/osv_file.cpp
+  src/media/hwaccel.cpp
+  src/media/decoder.cpp
+  src/media/audio_copy.cpp
+  src/media/jpeg.cpp
+  src/media/pipeline.cpp
+  src/media/spherical.cpp
 )
 target_include_directories(osv2pano_core PUBLIC src ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(osv2pano_core PUBLIC ffmpeg)
@@ -66,7 +76,7 @@ if(OSV2PANO_CUDA AND NOT APPLE)
     endif()
     enable_language(CUDA)
     find_package(CUDAToolkit REQUIRED)
-    target_sources(osv2pano_core PRIVATE src/backend_cuda.cu)
+    target_sources(osv2pano_core PRIVATE src/compute/cuda_backend.cu)
     set_target_properties(osv2pano_core PROPERTIES CUDA_ARCHITECTURES "${CMAKE_CUDA_ARCHITECTURES}")
     target_compile_definitions(osv2pano_core PUBLIC OSV2PANO_WITH_CUDA)
     target_link_libraries(osv2pano_core PUBLIC CUDA::cudart_static)
@@ -79,12 +89,12 @@ set(OSV2PANO_HAVE_METAL OFF)
 if(OSV2PANO_METAL AND APPLE)
   enable_language(OBJCXX)
   # embed kernel_common.h so the Metal kernels are compiled at runtime from the same source
-  file(READ ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel_common.h KERNEL_COMMON)
+  file(READ ${CMAKE_CURRENT_SOURCE_DIR}/src/core/kernel_common.h KERNEL_COMMON)
   file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/metal_kernel_source.inc
        "static const char* kKernelCommonSource = R\"OSVSRC(${KERNEL_COMMON})OSVSRC\";\n")
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/kernel_common.h)
-  target_sources(osv2pano_core PRIVATE src/backend_metal.mm)
-  set_source_files_properties(src/backend_metal.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/core/kernel_common.h)
+  target_sources(osv2pano_core PRIVATE src/compute/metal_backend.mm)
+  set_source_files_properties(src/compute/metal_backend.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
   target_compile_definitions(osv2pano_core PUBLIC OSV2PANO_WITH_METAL)
   target_link_libraries(osv2pano_core PUBLIC "-framework Metal" "-framework Foundation")
   set(OSV2PANO_HAVE_METAL ON)
@@ -93,7 +103,7 @@ endif()
 message(STATUS "osv2pano backends: cpu  cuda=${OSV2PANO_HAVE_CUDA}  metal=${OSV2PANO_HAVE_METAL}")
 
 # ------------------------------------------------------------------ executable
-add_executable(osv2pano src/main.cpp)
+add_executable(osv2pano src/cli/main.cpp src/cli/options.cpp)
 target_link_libraries(osv2pano PRIVATE osv2pano_core)
 if(WIN32)
   target_link_libraries(osv2pano PRIVATE shell32)
@@ -103,7 +113,13 @@ install(TARGETS osv2pano RUNTIME DESTINATION bin)
 # ------------------------------------------------------------------ tests
 if(OSV2PANO_TESTS)
   enable_testing()
-  add_executable(osv2pano_tests tests/test_main.cpp)
+  add_executable(osv2pano_tests
+    tests/test_main.cpp
+    tests/test_metadata.cpp
+    tests/test_geometry.cpp
+    tests/test_stitch.cpp
+    tests/test_spherical.cpp
+  )
   target_link_libraries(osv2pano_tests PRIVATE osv2pano_core)
   add_test(NAME unit COMMAND osv2pano_tests WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 endif()

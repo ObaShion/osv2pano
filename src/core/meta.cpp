@@ -1,11 +1,11 @@
-#include "meta.hpp"
+#include "core/meta.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
 
-#include "profile.hpp"
+#include "core/lens_profile.hpp"
 
 namespace osv {
 

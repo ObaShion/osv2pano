@@ -17,7 +17,7 @@
 #include <variant>
 #include <vector>
 
-#include "mathx.hpp"
+#include "core/mathx.hpp"
 
 namespace osv {
 

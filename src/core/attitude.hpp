@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
-#include "mathx.hpp"
-#include "meta.hpp"
+#include "core/mathx.hpp"
+#include "core/meta.hpp"
 
 namespace osv {
 

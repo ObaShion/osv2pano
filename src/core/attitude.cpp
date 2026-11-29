@@ -1,4 +1,4 @@
-#include "attitude.hpp"
+#include "core/attitude.hpp"
 
 #include <algorithm>
 #include <cmath>
