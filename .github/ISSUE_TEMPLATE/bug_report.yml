@@ -1,0 +1,42 @@
+name: Bug report
+description: A file fails to convert, the output looks wrong, or osv2pano crashes
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what did you get? Screenshots of `--still` output help a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and output
+      description: The full command and everything osv2pano printed (it starts with `GPU: ... decode=... encode=...`).
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: osv2pano version
+      description: Output of `osv2pano --version`, or the commit you built.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: OS, GPU and FFmpeg version
+      placeholder: e.g. Ubuntu 24.04, RTX 4070 (driver 570), FFmpeg 6.1
+    validations:
+      required: true
+  - type: input
+    id: camera
+    attributes:
+      label: Camera and firmware
+      placeholder: e.g. Osmo 360, firmware 01.02.03
+  - type: markdown
+    attributes:
+      value: |
+        Please **don't attach full .OSV files**: they can show people, faces and places. A short clip you are happy to share, or a `--still` image, is usually enough.

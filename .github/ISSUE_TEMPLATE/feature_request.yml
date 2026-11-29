@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest an option, output format or camera to support
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: Describe the use case, not only the feature, e.g. "I upload to X and it needs Y".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could osv2pano help?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today instead?
