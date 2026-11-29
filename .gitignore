@@ -1,0 +1,24 @@
+# build
+build/
+build-*/
+out/
+cmake-build-*/
+CMakeUserPresets.json
+
+# footage and outputs (never commit camera files)
+*.OSV
+*.osv
+*.LRF
+*.lrf
+*.mp4
+*.MP4
+*.jpg
+*.raw
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.cache/
+compile_commands.json

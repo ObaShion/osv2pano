@@ -1,0 +1,4 @@
+build/
+.git/
+*.mp4
+*.OSV
