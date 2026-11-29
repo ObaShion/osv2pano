@@ -56,7 +56,7 @@ cmake --build build
 **Windows**
 1. Visual Studio 2022（C++ のワークロード）、CMake、必要なら CUDA Toolkit を入れる
 2. ヘッダ付きの FFmpeg の *shared* ビルド（例: [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds/releases) の
-   `ffmpeg-n7.1-latest-win64-gpl-shared-7.1.zip`）を `C:\ffmpeg` に展開する
+   `ffmpeg-n8.1-latest-win64-gpl-shared-8.1.zip`）を `C:\ffmpeg` に展開する
 3. ビルド:
    ```bat
    cmake -S . -B build -DFFMPEG_ROOT=C:/ffmpeg

@@ -8,7 +8,7 @@ jobs:
   linux:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install FFmpeg
         run: |
           sudo apt-get update
@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-24.04
     container: nvidia/cuda:12.8.1-devel-ubuntu24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install FFmpeg
         run: |
           apt-get update
@@ -41,9 +41,9 @@ jobs:
         run: ctest --test-dir build --output-on-failure -V
 
   macos:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install FFmpeg
         run: brew install ffmpeg pkg-config ninja
       - name: Build (Metal + CPU backends)
@@ -57,14 +57,14 @@ jobs:
   windows:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Download FFmpeg (shared build with headers and import libraries)
         shell: pwsh
         run: |
-          $url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n7.1-latest-win64-gpl-shared-7.1.zip"
+          $url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-gpl-shared-8.1.zip"
           Invoke-WebRequest $url -OutFile ffmpeg.zip
           Expand-Archive ffmpeg.zip -DestinationPath C:\
-          $dir = (Get-ChildItem C:\ -Directory -Filter "ffmpeg-n7.1*")[0].FullName
+          $dir = (Get-ChildItem C:\ -Directory -Filter "ffmpeg-n8.1*")[0].FullName
           "FFMPEG_ROOT=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append
           "$dir\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
       - name: Build (CPU backend)

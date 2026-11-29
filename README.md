@@ -60,7 +60,7 @@ cmake --build build
 
 **Windows**
 1. Install Visual Studio 2022 (C++ workload), CMake, and optionally the CUDA Toolkit
-2. Download an FFmpeg *shared* build with headers, e.g. `ffmpeg-n7.1-latest-win64-gpl-shared-7.1.zip`
+2. Download an FFmpeg *shared* build with headers, e.g. `ffmpeg-n8.1-latest-win64-gpl-shared-8.1.zip`
    from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds/releases), and unpack it to `C:\ffmpeg`
 3. Build:
    ```bat
